@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PyVault — Student Python Snippet Vault</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        vscode: {
+                            bg: '#0d1117',
+                            sidebar: '#161b22',
+                            panel: '#1c2128',
+                            border: '#30363d',
+                            hover: '#21262d',
+                            active: '#1f6feb26',
+                            accent: '#2f81f7',
+                            accentHover: '#388bfd',
+                            text: '#e6edf3',
+                            muted: '#8b949e',
+                            green: '#238636',
+                            greenHover: '#2ea043',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar for Dark Mode */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0d1117;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #30363d;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #484f58;
+        }
+
+        /* Synchronized Editor & Line Numbers */
+        .editor-container {
+            display: grid;
+            grid-template-columns: 3.25rem 1fr;
+            overflow: hidden;
+        }
+        .line-numbers {
+            user-select: none;
+            text-align: right;
+            padding-right: 0.75rem;
+            padding-top: 1rem;
+            padding-bottom: 1rem;
+            line-height: 1.6;
+            font-size: 0.875rem;
+            color: #6e7681;
+            background-color: #0d1117;
+            border-right: 1px solid #21262d;
+            overflow: hidden;
+        }
+        .code-textarea {
+            resize: none;
+            outline: none;
+            border: none;
+            padding: 1rem;
+            line-height: 1.6;
+            font-size: 0.875rem;
+            background-color: #0d1117;
+            color: #e6edf3;
+            tab-size: 4;
+            white-space: pre;
+            overflow: auto;
+        }
+    </style>
+</head>
+<body class="bg-vscode-bg text-vscode-text font-sans h-screen flex flex-col overflow-hidden selection:bg-vscode-accent selection:text-white">
+
+    <!-- Top Navigation Bar -->
+    <header class="h-14 bg-vscode-sidebar border-b border-vscode-border px-4 flex items-center justify-between shrink-0 z-20">
+        <div class="flex items-center gap-3">
+            <!-- Mobile Sidebar Toggle -->
+            <button id="mobile-menu-btn" class="md:hidden p-2 rounded-lg text-vscode-muted hover:text-white hover:bg-vscode-hover transition" title="Toggle Snippet List">
+                <i data-lucide="menu" class="w-5 h-5"></i>
+            </button>
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-md">
+                    <i data-lucide="terminal" class="w-4 h-4 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base tracking-tight leading-none flex items-center gap-2">
+                        PyVault
+                        <span class="text-[11px] font-mono font-medium px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-400 border border-blue-500/20">Python 3</span>
+                    </h1>
+                    <p class="text-[11px] text-vscode-muted hidden sm:block">Home-to-School Code Snippet Sync</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Controls: Sync Status, Backup, Account -->
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Cloud Sync Indicator -->
+            <div id="sync-badge" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-vscode-panel border border-vscode-border text-vscode-muted">
+                <span id="sync-dot" class="w-2 h-2 rounded-full bg-yellow-500 animate-pulse"></span>
+                <span id="sync-text">Connecting...</span>
+            </div>
+
+            <!-- Export / Import Backup -->
+            <button id="backup-modal-btn" class="p-2 sm:px-3 sm:py-1.5 rounded-lg bg-vscode-panel hover:bg-vscode-hover border border-vscode-border text-xs font-medium text-vscode-text flex items-center gap-1.5 transition" title="Export or Import JSON Backup">
+                <i data-lucide="hard-drive-download" class="w-4 h-4 text-vscode-muted"></i>
+                <span class="hidden md:inline">Backup</span>
+            </button>
+
+            <!-- Account / Lab Access Button -->
+            <button id="auth-modal-btn" class="px-3 py-1.5 rounded-lg bg-vscode-accent hover:bg-vscode-accentHover text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition">
+                <i data-lucide="user-check" class="w-4 h-4"></i>
+                <span id="auth-btn-label">Lab Sync ID</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace Layout -->
+    <div class="flex-1 flex overflow-hidden relative">
+
+        <!-- Sidebar Overlay for Mobile -->
+        <div id="sidebar-backdrop" class="fixed inset-0 bg-black/60 z-20 hidden md:hidden"></div>
+
+        <!-- Left Sidebar: Snippet Explorer -->
+        <aside id="sidebar" class="fixed md:static inset-y-0 left-0 z-30 w-80 bg-vscode-sidebar border-r border-vscode-border flex flex-col transform -translate-x-full md:translate-x-0 transition-transform duration-200 ease-in-out">
+            
+            <!-- New Snippet & Search -->
+            <div class="p-3.5 border-b border-vscode-border space-y-3">
+                <button id="new-snippet-btn" class="w-full py-2.5 px-4 rounded-lg bg-vscode-green hover:bg-vscode-greenHover text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    New Python Snippet
+                </button>
+
+                <!-- Search Bar -->
+                <div class="relative">
+                    <i data-lucide="search" class="w-4 h-4 text-vscode-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <input id="search-input" type="text" placeholder="Search title, notes, or code..." class="w-full bg-vscode-bg border border-vscode-border focus:border-vscode-accent rounded-lg pl-9 pr-3 py-1.5 text-xs text-vscode-text placeholder-vscode-muted outline-none transition">
+                </div>
+
+                <!-- Topic Filter Pills -->
+                <div id="topic-filters" class="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                    <button data-topic="All" class="topic-pill active px-2.5 py-1 rounded-md text-xs font-medium bg-vscode-accent text-white shrink-0 transition">All</button>
+                    <button data-topic="Basics" class="topic-pill px-2.5 py-1 rounded-md text-xs font-medium bg-vscode-panel text-vscode-muted hover:text-white shrink-0 transition">Basics</button>
+                    <button data-topic="Loops" class="topic-pill px-2.5 py-1 rounded-md text-xs font-medium bg-vscode-panel text-vscode-muted hover:text-white shrink-0 transition">Loops</button>
+                    <button data-topic="Functions" class="topic-pill px-2.5 py-1 rounded-md text-xs font-medium bg-vscode-panel text-vscode-muted hover:text-white shrink-0 transition">Functions</button>
+                    <button data-topic="Lists" class="topic-pill px-2.5 py-1 rounded-md text-xs font-medium bg-vscode-panel text-vscode-muted hover:text-white shrink-0 transition">Lists</button>
+                    <button data-topic="Homework" class="topic-pill px-2.5 py-1 rounded-md text-xs font-medium bg-vscode-panel text-vscode-muted hover:text-white shrink-0 transition">Homework</button>
+                </div>
+            </div>
+
+            <!-- Snippet List -->
+            <div id="snippet-list" class="flex-1 overflow-y-auto p-2.5 space-y-1.5">
+                <!-- Populated dynamically -->
+            </div>
+
+            <!-- Sidebar Footer -->
+            <div class="p-3 border-t border-vscode-border text-[11px] text-vscode-muted flex items-center justify-between">
+                <span id="snippet-count">0 snippets saved</span>
+                <span class="font-mono">Ctrl+S to Save</span>
+            </div>
+        </aside>
+
+        <!-- Right Pane: Code Editor & Details -->
+        <main class="flex-1 flex flex-col bg-vscode-bg overflow-hidden">
+            
+            <!-- Editor Header / Metadata -->
+            <div class="p-4 bg-vscode-sidebar/60 border-b border-vscode-border space-y-3 shrink-0">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <!-- Title & Topic Input -->
+                    <div class="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                        <input id="snippet-title" type="text" placeholder="Enter snippet title (e.g., Fibonacci Loop)..." class="flex-1 bg-vscode-bg border border-vscode-border focus:border-vscode-accent rounded-lg px-3 py-2 text-sm font-semibold text-white placeholder-vscode-muted outline-none transition">
+                        
+                        <div class="flex items-center gap-2">
+                            <select id="snippet-topic" class="bg-vscode-bg border border-vscode-border focus:border-vscode-accent rounded-lg px-3 py-2 text-xs font-medium text-vscode-text outline-none cursor-pointer">
+                                <option value="Basics">Topic: Basics</option>
+                                <option value="Loops">Topic: Loops</option>
+                                <option value="Functions">Topic: Functions</option>
+                                <option value="Lists">Topic: Lists</option>
+                                <option value="Homework">Topic: Homework</option>
+                                <option value="Other">Topic: Other</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Primary Action Buttons (Copy, Download, Save, Delete) -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <!-- Prominent Copy Code Button -->
+                        <button id="copy-code-btn" class="px-4 py-2 rounded-lg bg-vscode-accent hover:bg-vscode-accentHover text-white font-semibold text-xs flex items-center gap-2 shadow-md transition active:scale-95">
+                            <i data-lucide="copy" class="w-4 h-4"></i>
+                            <span id="copy-btn-text">Copy Code</span>
+                        </button>
+
+                        <!-- Download .py Button -->
+                        <button id="download-py-btn" class="px-3 py-2 rounded-lg bg-vscode-panel hover:bg-vscode-hover border border-vscode-border text-vscode-text font-medium text-xs flex items-center gap-1.5 transition" title="Download as Python (.py) file">
+                            <i data-lucide="download" class="w-4 h-4 text-blue-400"></i>
+                            <span>.py</span>
+                        </button>
+
+                        <!-- Save Button -->
+                        <button id="save-snippet-btn" class="px-3.5 py-2 rounded-lg bg-vscode-green hover:bg-vscode-greenHover text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm transition">
+                            <i data-lucide="save" class="w-4 h-4"></i>
+                            <span id="save-btn-text">Save</span>
+                        </button>
+
+                        <!-- Delete Button -->
+                        <button id="delete-snippet-btn" class="p-2 rounded-lg bg-vscode-panel hover:bg-red-950/60 border border-vscode-border hover:border-red-800 text-vscode-muted hover:text-red-400 transition" title="Delete Snippet">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Optional Notes / Study Description -->
+                <div class="relative">
+                    <input id="snippet-notes" type="text" placeholder="Add study notes or lab instructions (optional)..." class="w-full bg-vscode-bg/70 border border-vscode-border/80 focus:border-vscode-accent rounded-lg px-3 py-1.5 text-xs text-vscode-muted focus:text-vscode-text placeholder-vscode-muted/70 outline-none transition">
+                </div>
+            </div>
+
+            <!-- Editor Toolbar Strip -->
+            <div class="px-4 py-1.5 bg-vscode-panel border-b border-vscode-border flex items-center justify-between text-[11px] text-vscode-muted shrink-0">
+                <div class="flex items-center gap-3">
+                    <span id="file-tab-name" class="font-mono text-vscode-text flex items-center gap-1.5">
+                        <i data-lucide="file-code-2" class="w-3.5 h-3.5 text-yellow-400"></i>
+                        main.py
+                    </span>
+                    <span id="unsaved-indicator" class="hidden text-amber-400 font-medium">● Unsaved changes</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span class="hidden sm:inline">Tab = 4 spaces</span>
+                    <span id="line-col-indicator" class="font-mono">Ln 1, Col 1</span>
+                </div>
+            </div>
+
+            <!-- Code Editor Area with Line Numbers -->
+            <div class="flex-1 editor-container relative">
+                <div id="line-numbers" class="line-numbers font-mono select-none">1</div>
+                <textarea id="code-editor" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="# Write or paste your Python code here...&#10;print('Hello from PyVault!')" class="code-textarea font-mono w-full h-full"></textarea>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Custom Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-vscode-panel border border-vscode-border text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 text-sm font-medium">
+            <span id="toast-icon" class="text-green-400"><i data-lucide="check-circle-2" class="w-5 h-5"></i></span>
+            <span id="toast-message">Action completed</span>
+        </div>
+    </div>
+
+    <!-- Modal 1: Lab Sync / Account Access Modal -->
+    <div id="auth-modal" class="fixed inset-0 bg-black/75 z-50 hidden items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-vscode-sidebar border border-vscode-border rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-lg bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-400">
+                        <i data-lucide="cloud" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-base font-bold text-white">School Lab Cloud Sync</h2>
+                        <p class="text-xs text-vscode-muted">Access your snippets on any computer</p>
+                    </div>
+                </div>
+                <button class="close-modal text-vscode-muted hover:text-white p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Current User Info -->
+            <div class="bg-vscode-bg border border-vscode-border rounded-xl p-3.5 space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                    <span class="text-vscode-muted">Current Status:</span>
+                    <span id="modal-auth-status" class="font-semibold text-green-400">Cloud Connected</span>
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[11px] text-vscode-muted block">Your Personal Vault ID (Shareable across devices):</label>
+                    <div class="flex items-center gap-2">
+                        <input id="display-user-id" type="text" readonly class="flex-1 bg-vscode-panel border border-vscode-border rounded-lg px-2.5 py-1.5 text-xs font-mono text-blue-300 outline-none">
+                        <button id="copy-uid-btn" class="px-2.5 py-1.5 rounded-lg bg-vscode-panel hover:bg-vscode-hover border border-vscode-border text-xs font-medium text-white transition">
+                            Copy
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sign in with Email/Password so student can log in easily at school -->
+            <div class="space-y-3 border-t border-vscode-border pt-4">
+                <p class="text-xs text-vscode-muted leading-relaxed">
+                    <strong class="text-vscode-text">Going to the school computer lab?</strong> Create an account or sign in with your Email & Password below so you can load your exact home snippets on any school PC:
+                </p>
+                <div class="space-y-2.5">
+                    <input id="auth-email" type="email" placeholder="Student Email (e.g., alex@school.edu)" class="w-full bg-vscode-bg border border-vscode-border focus:border-vscode-accent rounded-lg px-3 py-2 text-xs text-white outline-none">
+                    <input id="auth-password" type="password" placeholder="Password (min. 6 characters)" class="w-full bg-vscode-bg border border-vscode-border focus:border-vscode-accent rounded-lg px-3 py-2 text-xs text-white outline-none">
+                </div>
+                <div id="auth-error-msg" class="text-xs text-red-400 hidden"></div>
+                <div class="grid grid-cols-2 gap-2.5 pt-1">
+                    <button id="email-signin-btn" class="py-2 px-3 rounded-lg bg-vscode-accent hover:bg-vscode-accentHover text-white font-semibold text-xs transition">
+                        Sign In
+                    </button>
+                    <button id="email-signup-btn" class="py-2 px-3 rounded-lg bg-vscode-panel hover:bg-vscode-hover border border-vscode-border text-white font-semibold text-xs transition">
+                        Create Account
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 2: JSON Export / Import Backup Modal -->
+    <div id="backup-modal" class="fixed inset-0 bg-black/75 z-50 hidden items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-vscode-sidebar border border-vscode-border rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                        <i data-lucide="folder-archive" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-base font-bold text-white">JSON Backup & Restore</h2>
+                        <p class="text-xs text-vscode-muted">Save all snippets to a USB drive or file</p>
+                    </div>
+                </div>
+                <button class="close-modal text-vscode-muted hover:text-white p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="space-y-3">
+                <div class="p-3.5 rounded-xl bg-vscode-bg border border-vscode-border space-y-2">
+                    <h3 class="text-xs font-semibold text-white">Export All Snippets</h3>
+                    <p class="text-xs text-vscode-muted">Download a single <code class="text-blue-400">.json</code> file containing all your saved Python programs.</p>
+                    <button id="export-json-btn" class="w-full py-2 px-3 rounded-lg bg-vscode-accent hover:bg-vscode-accentHover text-white font-semibold text-xs flex items-center justify-center gap-2 transition">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        Download Backup (.json)
+                    </button>
+                </div>
+
+                <div class="p-3.5 rounded-xl bg-vscode-bg border border-vscode-border space-y-2">
+                    <h3 class="text-xs font-semibold text-white">Import Snippets from File</h3>
+                    <p class="text-xs text-vscode-muted">Restore snippets from a previously exported PyVault JSON backup file.</p>
+                    <label class="w-full py-2 px-3 rounded-lg bg-vscode-panel hover:bg-vscode-hover border border-vscode-border text-white font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer transition">
+                        <i data-lucide="upload" class="w-4 h-4"></i>
+                        Choose JSON File to Import
+                        <input id="import-json-input" type="file" accept=".json" class="hidden">
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 3: Custom Delete Confirmation Modal -->
+    <div id="delete-modal" class="fixed inset-0 bg-black/75 z-50 hidden items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-vscode-sidebar border border-vscode-border rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center gap-3 text-red-400">
+                <div class="w-10 h-10 rounded-full bg-red-500/15 flex items-center justify-center shrink-0">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-bold text-white">Delete Snippet?</h3>
+                    <p class="text-xs text-vscode-muted">This action cannot be undone.</p>
+                </div>
+            </div>
+            <p class="text-xs text-vscode-text">Are you sure you want to permanently delete <span id="delete-target-name" class="font-semibold text-white">this snippet</span>?</p>
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button class="close-modal px-4 py-2 rounded-lg bg-vscode-panel hover:bg-vscode-hover text-xs font-medium text-white transition">Cancel</button>
+                <button id="confirm-delete-btn" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-xs font-semibold text-white transition">Delete Forever</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Logic & Firebase Cloud Sync -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { 
+            getAuth, 
+            signInAnonymously, 
+            signInWithCustomToken, 
+            onAuthStateChanged,
+            signInWithEmailAndPassword,
+            createUserWithEmailAndPassword
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, 
+            doc, 
+            setDoc, 
+            addDoc, 
+            updateDoc, 
+            deleteDoc, 
+            onSnapshot, 
+            collection 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        // Starter Python Snippets for First-Time Students
+        const STARTER_SNIPPETS = [
+            {
+                title: "1. Hello World & User Input",
+                topic: "Basics",
+                notes: "Basic input(), variables, and f-strings for class exercises.",
+                code: `# Basic Python Input & Output Example\nname = input("Enter your name: ")\nage = int(input("Enter your age: "))\n\nnext_year = age + 1\nprint(f"Hello {name}! Next year you will be {next_year} years old.")`,
+                updatedAt: Date.now() - 1000
+            },
+            {
+                title: "2. For & While Loops Practice",
+                topic: "Loops",
+                notes: "Multiplication table generator using a for loop.",
+                code: `# Print a multiplication table using a for loop\nnumber = 7\n\nprint(f"--- Multiplication Table for {number} ---")\nfor i in range(1, 11):\n    result = number * i\n    print(f"{number} x {i} = {result}")`,
+                updatedAt: Date.now() - 2000
+            },
+            {
+                title: "3. Prime Number Checker Function",
+                topic: "Functions",
+                notes: "Reusable function returning True/False.",
+                code: `def is_prime(n):\n    """Check if a number is prime."""\n    if n <= 1:\n        return False\n    for i in range(2, int(n ** 0.5) + 1):\n        if n % i == 0:\n            return False\n    return True\n\n# Test the function\nfor num in range(1, 20):\n    if is_prime(num):\n        print(f"{num} is a prime number")`,
+                updatedAt: Date.now() - 3000
+            },
+            {
+                title: "4. Student Grade Average (Lists)",
+                topic: "Lists",
+                notes: "Working with Python lists, sum(), and len().",
+                code: `# Calculate average score from a list of grades\ngrades = [88, 92, 79, 95, 84]\n\nhighest = max(grades)\nlowest = min(grades)\naverage = sum(grades) / len(grades)\n\nprint(f"Grades: {grades}")\nprint(f"Highest: {highest} | Lowest: {lowest}")\nprint(f"Class Average: {average:.2f}")`,
+                updatedAt: Date.now() - 4000
+            }
+        ];
+
+        // App State
+        let snippets = [];
+        let activeSnippetId = null;
+        let selectedTopic = "All";
+        let searchQuery = "";
+        let hasUnsavedChanges = false;
+        let currentUser = null;
+        let db = null;
+        let auth = null;
+        let unsubscribeSnapshots = null;
+        let isCloudReady = false;
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'pyvault-student-app';
+
+        // DOM Elements
+        const snippetListEl = document.getElementById('snippet-list');
+        const snippetCountEl = document.getElementById('snippet-count');
+        const titleInput = document.getElementById('snippet-title');
+        const topicSelect = document.getElementById('snippet-topic');
+        const notesInput = document.getElementById('snippet-notes');
+        const codeEditor = document.getElementById('code-editor');
+        const lineNumbersEl = document.getElementById('line-numbers');
+        const fileTabNameEl = document.getElementById('file-tab-name');
+        const unsavedIndicator = document.getElementById('unsaved-indicator');
+        const lineColIndicator = document.getElementById('line-col-indicator');
+
+        // --- UI & Editor Utilities ---
+
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-message');
+            const toastIcon = document.getElementById('toast-icon');
+            
+            toastMsg.textContent = message;
+            toastIcon.className = isError ? 'text-red-400' : 'text-green-400';
+            toastIcon.innerHTML = isError 
+                ? '<i data-lucide="alert-circle" class="w-5 h-5"></i>' 
+                : '<i data-lucide="check-circle-2" class="w-5 h-5"></i>';
+            lucide.createIcons();
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2800);
+        }
+
+        function updateSyncStatus(status, label) {
+            const dot = document.getElementById('sync-dot');
+            const text = document.getElementById('sync-text');
+            const modalStatus = document.getElementById('modal-auth-status');
+            text.textContent = label;
+
+            dot.classList.remove('bg-yellow-500', 'bg-green-500', 'bg-red-500', 'animate-pulse');
+            if (status === 'connected') {
+                dot.classList.add('bg-green-500');
+                modalStatus.textContent = label;
+                modalStatus.className = 'font-semibold text-green-400';
+            } else if (status === 'syncing') {
+                dot.classList.add('bg-yellow-500', 'animate-pulse');
+                modalStatus.textContent = label;
+                modalStatus.className = 'font-semibold text-yellow-400';
+            } else {
+                dot.classList.add('bg-red-500');
+                modalStatus.textContent = label;
+                modalStatus.className = 'font-semibold text-red-400';
+            }
+        }
+
+        function updateLineNumbers() {
+            const lines = codeEditor.value.split('\n').length;
+            let html = '';
+            for (let i = 1; i <= lines; i++) {
+                html += `<div>${i}</div>`;
+            }
+            lineNumbersEl.innerHTML = html;
+        }
+
+        function updateCursorPosition() {
+            const textBeforeCursor = codeEditor.value.substring(0, codeEditor.selectionStart);
+            const lines = textBeforeCursor.split('\n');
+            const currentLine = lines.length;
+            const currentCol = lines[lines.length - 1].length + 1;
+            lineColIndicator.textContent = `Ln ${currentLine}, Col ${currentCol}`;
+        }
+
+        function markUnsaved(unsaved = true) {
+            hasUnsavedChanges = unsaved;
+            if (unsaved) {
+                unsavedIndicator.classList.remove('hidden');
+            } else {
+                unsavedIndicator.classList.add('hidden');
+            }
+        }
+
+        function sanitizeFilename(title) {
+            return (title || 'snippet')
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, '_')
+                .replace(/^_+|_+$/g, '') + '.py';
+        }
+
+        // --- Editor Keyboard Support (Tab = 4 Spaces, Ctrl+S = Save) ---
+        codeEditor.addEventListener('keydown', (e) => {
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                const start = codeEditor.selectionStart;
+                const end = codeEditor.selectionEnd;
+                codeEditor.value = codeEditor.value.substring(0, start) + '    ' + codeEditor.value.substring(end);
+                codeEditor.selectionStart = codeEditor.selectionEnd = start + 4;
+                updateLineNumbers();
+                markUnsaved(true);
+            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+                e.preventDefault();
+                saveCurrentSnippet();
+            }
+        });
+
+        codeEditor.addEventListener('input', () => {
+            updateLineNumbers();
+            updateCursorPosition();
+            markUnsaved(true);
+        });
+
+        codeEditor.addEventListener('scroll', () => {
+            lineNumbersEl.scrollTop = codeEditor.scrollTop;
+        });
+
+        codeEditor.addEventListener('click', updateCursorPosition);
+        codeEditor.addEventListener('keyup', updateCursorPosition);
+        titleInput.addEventListener('input', () => {
+            fileTabNameEl.innerHTML = `<i data-lucide="file-code-2" class="w-3.5 h-3.5 text-yellow-400"></i> ${sanitizeFilename(titleInput.value)}`;
+            lucide.createIcons();
+            markUnsaved(true);
+        });
+        topicSelect.addEventListener('change', () => markUnsaved(true));
+        notesInput.addEventListener('input', () => markUnsaved(true));
+
+        // --- Rendering Snippet List & Active Snippet ---
+
+        function renderSnippetList() {
+            const filtered = snippets
+                .filter(s => selectedTopic === 'All' || s.topic === selectedTopic)
+                .filter(s => {
+                    if (!searchQuery) return true;
+                    const q = searchQuery.toLowerCase();
+                    return (
+                        (s.title && s.title.toLowerCase().includes(q)) ||
+                        (s.notes && s.notes.toLowerCase().includes(q)) ||
+                        (s.code && s.code.toLowerCase().includes(q))
+                    );
+                })
+                .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+            snippetCountEl.textContent = `${snippets.length} snippet${snippets.length === 1 ? '' : 's'} saved`;
+
+            if (filtered.length === 0) {
+                snippetListEl.innerHTML = `
+                    <div class="text-center py-10 px-4 text-vscode-muted space-y-2">
+                        <i data-lucide="code-2" class="w-8 h-8 mx-auto opacity-40"></i>
+                        <p class="text-xs font-medium">No matching snippets found</p>
+                        <p class="text-[11px] opacity-75">Click "New Python Snippet" above to add one.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            snippetListEl.innerHTML = filtered.map(snip => {
+                const isActive = snip.id === activeSnippetId;
+                const dateStr = snip.updatedAt ? new Date(snip.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+                return `
+                    <button data-id="${snip.id}" class="snippet-item w-full text-left p-3 rounded-xl border transition group ${
+                        isActive 
+                            ? 'bg-vscode-active border-vscode-accent/60 text-white' 
+                            : 'bg-vscode-bg/40 hover:bg-vscode-hover border-transparent text-vscode-text'
+                    }">
+                        <div class="flex items-start justify-between gap-2">
+                            <span class="font-semibold text-xs truncate ${isActive ? 'text-blue-300' : 'text-vscode-text group-hover:text-white'}">
+                                ${escapeHtml(snip.title || 'Untitled Snippet')}
+                            </span>
+                            <span class="text-[10px] px-1.5 py-0.5 rounded bg-vscode-panel border border-vscode-border text-vscode-muted shrink-0">
+                                ${escapeHtml(snip.topic || 'Basics')}
+                            </span>
+                        </div>
+                        <p class="text-[11px] text-vscode-muted truncate mt-1">
+                            ${escapeHtml(snip.notes || snip.code.split('\n')[0] || 'No description')}
+                        </p>
+                        <div class="flex items-center justify-between mt-2 text-[10px] text-vscode-muted/80 font-mono">
+                            <span>${snip.code.split('\n').length} lines</span>
+                            <span>${dateStr}</span>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+
+            // Attach click listeners
+            document.querySelectorAll('.snippet-item').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    selectSnippet(btn.dataset.id);
+                    closeMobileSidebar();
+                });
+            });
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function selectSnippet(id) {
+            const found = snippets.find(s => s.id === id);
+            if (!found) return;
+
+            activeSnippetId = found.id;
+            titleInput.value = found.title || '';
+            topicSelect.value = found.topic || 'Basics';
+            notesInput.value = found.notes || '';
+            codeEditor.value = found.code || '';
+
+            fileTabNameEl.innerHTML = `<i data-lucide="file-code-2" class="w-3.5 h-3.5 text-yellow-400"></i> ${sanitizeFilename(found.title)}`;
+            lucide.createIcons();
+
+            updateLineNumbers();
+            updateCursorPosition();
+            markUnsaved(false);
+            renderSnippetList();
+        }
+
+        function createNewSnippetDraft() {
+            activeSnippetId = null;
+            titleInput.value = '';
+            topicSelect.value = 'Basics';
+            notesInput.value = '';
+            codeEditor.value = '# Write your Python code here\n\n';
+            fileTabNameEl.innerHTML = `<i data-lucide="file-code-2" class="w-3.5 h-3.5 text-yellow-400"></i> new_script.py`;
+            lucide.createIcons();
+            updateLineNumbers();
+            updateCursorPosition();
+            markUnsaved(true);
+            renderSnippetList();
+            titleInput.focus();
+            closeMobileSidebar();
+        }
+
+        // --- CRUD Operations (Cloud Firestore + In-Memory Fallback) ---
+
+        async function saveCurrentSnippet() {
+            const title = titleInput.value.trim() || 'Untitled Python Script';
+            const topic = topicSelect.value;
+            const notes = notesInput.value.trim();
+            const code = codeEditor.value;
+
+            const payload = {
+                title,
+                topic,
+                notes,
+                code,
+                updatedAt: Date.now()
+            };
+
+            const saveBtnText = document.getElementById('save-btn-text');
+            saveBtnText.textContent = 'Saving...';
+
+            try {
+                if (isCloudReady && currentUser && db) {
+                    const colRef = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'snippets');
+                    if (activeSnippetId) {
+                        const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'snippets', activeSnippetId);
+                        await updateDoc(docRef, payload);
+                    } else {
+                        const docRef = await addDoc(colRef, payload);
+                        activeSnippetId = docRef.id;
+                    }
+                } else {
+                    // Fallback in-memory save
+                    if (activeSnippetId) {
+                        const idx = snippets.findIndex(s => s.id === activeSnippetId);
+                        if (idx !== -1) snippets[idx] = { ...snippets[idx], ...payload };
+                    } else {
+                        const newId = 'local_' + Date.now();
+                        snippets.unshift({ id: newId, ...payload });
+                        activeSnippetId = newId;
+                    }
+                    renderSnippetList();
+                }
+
+                markUnsaved(false);
+                showToast('Snippet saved to your vault!');
+            } catch (err) {
+                console.error('Error saving snippet:', err);
+                showToast('Failed to save snippet. Check connection.', true);
+            } finally {
+                saveBtnText.textContent = 'Save';
+            }
+        }
+
+        async function deleteActiveSnippet() {
+            if (!activeSnippetId) {
+                createNewSnippetDraft();
+                return;
+            }
+
+            try {
+                if (isCloudReady && currentUser && db) {
+                    const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'snippets', activeSnippetId);
+                    await deleteDoc(docRef);
+                } else {
+                    snippets = snippets.filter(s => s.id !== activeSnippetId);
+                    renderSnippetList();
+                }
+
+                activeSnippetId = null;
+                showToast('Snippet deleted');
+                if (snippets.length > 0) {
+                    selectSnippet(snippets[0].id);
+                } else {
+                    createNewSnippetDraft();
+                }
+            } catch (err) {
+                console.error('Delete error:', err);
+                showToast('Error deleting snippet', true);
+            }
+        }
+
+        async function seedStarterSnippetsIfEmpty(user) {
+            if (!db || !user) return;
+            const colRef = collection(db, 'artifacts', appId, 'users', user.uid, 'snippets');
+            for (const item of STARTER_SNIPPETS) {
+                await addDoc(colRef, item);
+            }
+        }
+
+        // --- Copy Code & Download .py ---
+
+        document.getElementById('copy-code-btn').addEventListener('click', () => {
+            const textToCopy = codeEditor.value;
+            if (!textToCopy.trim()) {
+                showToast('Editor is empty — nothing to copy!', true);
+                return;
+            }
+
+            // Use reliable textarea selection + execCommand('copy') for iframe compatibility
+            const tempArea = document.createElement('textarea');
+            tempArea.value = textToCopy;
+            tempArea.style.position = 'fixed';
+            tempArea.style.left = '-9999px';
+            document.body.appendChild(tempArea);
+            tempArea.select();
+            try {
+                document.execCommand('copy');
+                const btnText = document.getElementById('copy-btn-text');
+                const copyBtn = document.getElementById('copy-code-btn');
+                btnText.textContent = 'Copied!';
+                copyBtn.classList.remove('bg-vscode-accent', 'hover:bg-vscode-accentHover');
+                copyBtn.classList.add('bg-vscode-green');
+                showToast('Python code copied! Ready to paste in your IDE.');
+
+                setTimeout(() => {
+                    btnText.textContent = 'Copy Code';
+                    copyBtn.classList.add('bg-vscode-accent', 'hover:bg-vscode-accentHover');
+                    copyBtn.classList.remove('bg-vscode-green');
+                }, 2000);
+            } catch (err) {
+                showToast('Could not copy automatically. Press Ctrl+C.', true);
+            } finally {
+                document.body.removeChild(tempArea);
+            }
+        });
+
+        document.getElementById('download-py-btn').addEventListener('click', () => {
+            const filename = sanitizeFilename(titleInput.value);
+            const blob = new Blob([codeEditor.value], { type: 'text/x-python;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`Downloaded ${filename}`);
+        });
+
+        // --- JSON Backup Export / Import ---
+
+        document.getElementById('export-json-btn').addEventListener('click', () => {
+            const dataStr = JSON.stringify(snippets, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `pyvault_backup_${new Date().toISOString().slice(0,10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Backup JSON file downloaded!');
+        });
+
+        document.getElementById('import-json-input').addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = async (event) => {
+                try {
+                    const imported = JSON.parse(event.target.result);
+                    if (!Array.isArray(imported)) throw new Error('Invalid format');
+
+                    let count = 0;
+                    for (const item of imported) {
+                        if (item.title && typeof item.code === 'string') {
+                            const cleanItem = {
+                                title: item.title,
+                                topic: item.topic || 'Basics',
+                                notes: item.notes || '',
+                                code: item.code,
+                                updatedAt: Date.now()
+                            };
+                            if (isCloudReady && currentUser && db) {
+                                await addDoc(collection(db, 'artifacts', appId, 'users', currentUser.uid, 'snippets'), cleanItem);
+                            } else {
+                                snippets.unshift({ id: 'imp_' + Date.now() + '_' + count, ...cleanItem });
+                            }
+                            count++;
+                        }
+                    }
+                    if (!isCloudReady) renderSnippetList();
+                    closeAllModals();
+                    showToast(`Imported ${count} Python snippet(s)!`);
+                } catch (err) {
+                    showToast('Invalid JSON backup file.', true);
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        });
+
+        // --- Search & Filter Listeners ---
+
+        document.getElementById('search-input').addEventListener('input', (e) => {
+            searchQuery = e.target.value;
+            renderSnippetList();
+        });
+
+        document.querySelectorAll('.topic-pill').forEach(pill => {
+            pill.addEventListener('click', () => {
+                document.querySelectorAll('.topic-pill').forEach(p => {
+                    p.classList.remove('active', 'bg-vscode-accent', 'text-white');
+                    p.classList.add('bg-vscode-panel', 'text-vscode-muted');
+                });
+                pill.classList.add('active', 'bg-vscode-accent', 'text-white');
+                pill.classList.remove('bg-vscode-panel', 'text-vscode-muted');
+                selectedTopic = pill.dataset.topic;
+                renderSnippetList();
+            });
+        });
+
+        // --- Buttons & Modals ---
+
+        document.getElementById('new-snippet-btn').addEventListener('click', createNewSnippetDraft);
+        document.getElementById('save-snippet-btn').addEventListener('click', saveCurrentSnippet);
+
+        document.getElementById('delete-snippet-btn').addEventListener('click', () => {
+            const name = titleInput.value.trim() || 'this unsaved draft';
+            document.getElementById('delete-target-name').textContent = `"${name}"`;
+            openModal('delete-modal');
+        });
+
+        document.getElementById('confirm-delete-btn').addEventListener('click', () => {
+            closeAllModals();
+            deleteActiveSnippet();
+        });
+
+        document.getElementById('auth-modal-btn').addEventListener('click', () => openModal('auth-modal'));
+        document.getElementById('backup-modal-btn').addEventListener('click', () => openModal('backup-modal'));
+
+        document.getElementById('copy-uid-btn').addEventListener('click', () => {
+            const uidInput = document.getElementById('display-user-id');
+            uidInput.select();
+            document.execCommand('copy');
+            showToast('Vault ID copied to clipboard!');
+        });
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function closeAllModals() {
+            ['auth-modal', 'backup-modal', 'delete-modal'].forEach(id => {
+                const el = document.getElementById(id);
+                el.classList.add('hidden');
+                el.classList.remove('flex');
+            });
+        }
+
+        document.querySelectorAll('.close-modal').forEach(btn => {
+            btn.addEventListener('click', closeAllModals);
+        });
+
+        // Mobile Sidebar Controls
+        const sidebar = document.getElementById('sidebar');
+        const backdrop = document.getElementById('sidebar-backdrop');
+        function openMobileSidebar() {
+            sidebar.classList.remove('-translate-x-full');
+            backdrop.classList.remove('hidden');
+        }
+        function closeMobileSidebar() {
+            sidebar.classList.add('-translate-x-full');
+            backdrop.classList.add('hidden');
+        }
+        document.getElementById('mobile-menu-btn').addEventListener('click', openMobileSidebar);
+        backdrop.addEventListener('click', closeMobileSidebar);
+
+        // --- Firebase Initialization & Authentication ---
+
+        async function initCloudSync() {
+            try {
+                if (typeof __firebase_config === 'undefined') {
+                    throw new Error('No Firebase config provided');
+                }
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                isCloudReady = true;
+
+                // Authenticate first before attaching listeners
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (!user) return;
+                    currentUser = user;
+                    document.getElementById('display-user-id').value = user.uid;
+                    document.getElementById('auth-btn-label').textContent = user.email ? user.email.split('@')[0] : 'Lab Sync ID';
+                    updateSyncStatus('connected', user.email ? `Synced (${user.email})` : 'Cloud Synced');
+
+                    if (unsubscribeSnapshots) unsubscribeSnapshots();
+
+                    const colRef = collection(db, 'artifacts', appId, 'users', user.uid, 'snippets');
+                    let initialCheckDone = false;
+
+                    unsubscribeSnapshots = onSnapshot(colRef, async (snapshot) => {
+                        snippets = snapshot.docs.map(docSnap => ({
+                            id: docSnap.id,
+                            ...docSnap.data()
+                        }));
+
+                        // Seed starter Python examples if brand new empty vault
+                        if (!initialCheckDone && snippets.length === 0) {
+                            initialCheckDone = true;
+                            await seedStarterSnippetsIfEmpty(user);
+                            return;
+                        }
+                        initialCheckDone = true;
+
+                        renderSnippetList();
+
+                        if (!activeSnippetId && snippets.length > 0) {
+                            const sorted = [...snippets].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+                            selectSnippet(sorted[0].id);
+                        }
+                    }, (error) => {
+                        console.error('Firestore listener error:', error);
+                        updateSyncStatus('error', 'Sync Error');
+                    });
+                });
+
+                // Email/Password Sign In & Sign Up handlers for School Lab access
+                document.getElementById('email-signin-btn').addEventListener('click', async () => {
+                    const email = document.getElementById('auth-email').value.trim();
+                    const password = document.getElementById('auth-password').value;
+                    const errEl = document.getElementById('auth-error-msg');
+                    errEl.classList.add('hidden');
+
+                    try {
+                        await signInWithEmailAndPassword(auth, email, password);
+                        activeSnippetId = null;
+                        closeAllModals();
+                        showToast(`Signed in as ${email}!`);
+                    } catch (err) {
+                        errEl.textContent = err.message;
+                        errEl.classList.remove('hidden');
+                    }
+                });
+
+                document.getElementById('email-signup-btn').addEventListener('click', async () => {
+                    const email = document.getElementById('auth-email').value.trim();
+                    const password = document.getElementById('auth-password').value;
+                    const errEl = document.getElementById('auth-error-msg');
+                    errEl.classList.add('hidden');
+
+                    try {
+                        await createUserWithEmailAndPassword(auth, email, password);
+                        activeSnippetId = null;
+                        closeAllModals();
+                        showToast(`Account created for ${email}!`);
+                    } catch (err) {
+                        errEl.textContent = err.message;
+                        errEl.classList.remove('hidden');
+                    }
+                });
+
+            } catch (err) {
+                console.warn('Running in local session mode:', err);
+                isCloudReady = false;
+                updateSyncStatus('error', 'Offline Mode');
+                snippets = STARTER_SNIPPETS.map((s, idx) => ({ id: 'starter_' + idx, ...s }));
+                renderSnippetList();
+                selectSnippet(snippets[0].id);
+            }
+        }
+
+        // Start App
+        initCloudSync();
+    </script>
+</body>
+</html>
